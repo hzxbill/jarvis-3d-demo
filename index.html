@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jarvis Capability Matrix — 3D Visualization Demo</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #010508;
+      color: #e5e7eb;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+    }
+    #canvas-container {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+    }
+    .overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      padding: 20px 28px;
+      background: linear-gradient(to bottom, rgba(1,5,8,0.92) 0%, transparent 100%);
+      z-index: 10;
+      pointer-events: none;
+    }
+    .overlay h1 {
+      font-size: 20px;
+      font-weight: 600;
+      color: #4ade80;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin: 0;
+    }
+    .overlay p {
+      font-size: 13px;
+      color: #6b7280;
+      margin: 6px 0 0;
+    }
+    .legend {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      background: rgba(1, 5, 8, 0.88);
+      border: 1px solid rgba(74, 222, 128, 0.15);
+      border-radius: 10px;
+      padding: 18px;
+      z-index: 10;
+      min-width: 220px;
+    }
+    .legend h3 {
+      font-size: 11px;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin: 0 0 14px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 7px;
+      font-size: 12px;
+      color: #d1d5db;
+    }
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+    .legend-hint {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      font-size: 11px;
+      color: #6b7280;
+      line-height: 1.7;
+    }
+    .lanes-legend {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(1, 5, 8, 0.88);
+      border: 1px solid rgba(74, 222, 128, 0.15);
+      border-radius: 10px;
+      padding: 18px;
+      z-index: 10;
+      min-width: 160px;
+    }
+    .lanes-legend h3 {
+      font-size: 11px;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin: 0 0 14px;
+    }
+    .lane-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+      font-size: 11px;
+      color: #d1d5db;
+      text-transform: capitalize;
+    }
+    .lane-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .score-badge {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      background: rgba(74, 222, 128, 0.1);
+      border: 1px solid rgba(74, 222, 128, 0.25);
+      border-radius: 8px;
+      padding: 12px 20px;
+      z-index: 10;
+      text-align: center;
+    }
+    .score-badge .value {
+      font-size: 28px;
+      font-weight: 700;
+      color: #4ade80;
+    }
+    .score-badge .label {
+      font-size: 10px;
+      color: #6b7280;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay">
+    <h1>Jarvis Capability Matrix — 3D</h1>
+    <p>Interactive visualization of AI assistant capabilities · Drag to rotate · Scroll to zoom</p>
+  </div>
+
+  <div class="score-badge">
+    <div class="value" id="score-value">78%</div>
+    <div class="label">System Score</div>
+  </div>
+
+  <div class="legend">
+    <h3>Capability Status</h3>
+    <div class="legend-item"><span class="legend-dot" style="background:#4ade80"></span>Ready / Enabled</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#60a5fa"></span>Configured</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#fbbf24"></span>Guarded</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#f97316"></span>Candidate</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>Offline</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#6b7280"></span>Disabled</div>
+    <div class="legend-hint">
+      🖱️ Drag to rotate view<br>
+      🔄 Scroll to zoom in/out<br>
+      Center sphere = Jarvis Core<br>
+      Hexagons = Capability nodes<br>
+      Rings = Lane groupings
+    </div>
+  </div>
+
+  <div class="lanes-legend">
+    <h3>Lane Rings</h3>
+    <div class="lane-item"><span class="lane-dot" style="background:#3b82f6"></span>mcp</div>
+    <div class="lane-item"><span class="lane-dot" style="background:#10b981"></span>tools</div>
+    <div class="lane-item"><span class="lane-dot" style="background:#f59e0b"></span>chains</div>
+    <div class="lane-item"><span class="lane-dot" style="background:#8b5cf6"></span>loadouts</div>
+    <div class="lane-item"><span class="lane-dot" style="background:#ec4899"></span>skills</div>
+    <div class="lane-item"><span class="lane-dot" style="background:#06b6d4"></span>memory</div>
+    <div class="lane-item"><span class="lane-dot" style="background:#f43f5e"></span>voice</div>
+    <div class="lane-item"><span class="lane-dot" style="background:#6366f1"></span>remote</div>
+    <div class="lane-item"><span class="lane-dot" style="background:#84cc16"></span>autonomy</div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // Demo data - simulates a real Jarvis capability matrix
+    const demoMatrix = {
+      score: 78,
+      status: "operational",
+      lanes: [
+        { id: "mcp", label: "MCP Servers", total: 5, ready: 4, averageReadiness: 82 },
+        { id: "tools", label: "Tools", total: 8, ready: 6, averageReadiness: 75 },
+        { id: "chains", label: "Chains", total: 4, ready: 3, averageReadiness: 70 },
+        { id: "loadouts", label: "Loadouts", total: 3, ready: 2, averageReadiness: 68 },
+        { id: "skills", label: "Skills", total: 12, ready: 9, averageReadiness: 72 },
+        { id: "memory", label: "Memory", total: 2, ready: 2, averageReadiness: 95 },
+        { id: "voice", label: "Voice", total: 3, ready: 2, averageReadiness: 65 },
+        { id: "remote", label: "Remote", total: 2, ready: 1, averageReadiness: 55 },
+      ],
+      rows: [
+        // MCP lane
+        { id: "mcp-fs", lane: "mcp", name: "Filesystem", status: "ready", readiness: 95, risk: "write-capable" },
+        { id: "mcp-git", lane: "mcp", name: "Git", status: "ready", readiness: 90, risk: "write-capable" },
+        { id: "mcp-mem", lane: "mcp", name: "Memory", status: "ready", readiness: 88, risk: "read-mostly" },
+        { id: "mcp-fetch", lane: "mcp", name: "Fetch", status: "ready", readiness: 85, risk: "network-read" },
+        { id: "mcp-time", lane: "mcp", name: "Time", status: "configured", readiness: 70, risk: "read-mostly" },
+        // Tools lane
+        { id: "tool-search", lane: "tools", name: "Web Search", status: "ready", readiness: 92, risk: "network" },
+        { id: "tool-draw", lane: "tools", name: "Drawing", status: "ready", readiness: 88, risk: "low" },
+        { id: "tool-code", lane: "tools", name: "Code Draft", status: "ready", readiness: 85, risk: "medium" },
+        { id: "tool-verify", lane: "tools", name: "Verification", status: "guarded", readiness: 72, risk: "high" },
+        { id: "tool-audit", lane: "tools", name: "Audit", status: "ready", readiness: 95, risk: "low" },
+        { id: "tool-sandbox", lane: "tools", name: "Sandbox", status: "guarded", readiness: 68, risk: "high" },
+        { id: "tool-patch", lane: "tools", name: "Patch Lab", status: "configured", readiness: 60, risk: "high" },
+        // Chains lane
+        { id: "chain-research", lane: "chains", name: "Research Chain", status: "ready", readiness: 85, risk: "medium" },
+        { id: "chain-autonomy", lane: "chains", name: "Autonomy Run", status: "guarded", readiness: 65, risk: "high" },
+        { id: "chain-upgrade", lane: "chains", name: "Self Upgrade", status: "candidate", readiness: 45, risk: "critical" },
+        { id: "chain-iterate", lane: "chains", name: "Self Iterate", status: "ready", readiness: 78, risk: "medium" },
+        // Skills lane
+        { id: "skill-web", lane: "skills", name: "Web Search", status: "enabled", readiness: 90, risk: "low" },
+        { id: "skill-agent", lane: "skills", name: "Agent Reach", status: "enabled", readiness: 85, risk: "low" },
+        { id: "skill-news", lane: "skills", name: "Daily News", status: "enabled", readiness: 88, risk: "low" },
+        { id: "skill-hermes", lane: "skills", name: "Hermes", status: "enabled", readiness: 82, risk: "low" },
+        { id: "skill-scrape", lane: "skills", name: "Web Scraping", status: "quarantined", readiness: 60, risk: "medium" },
+        { id: "skill-pdf", lane: "skills", name: "PDF Converter", status: "enabled", readiness: 75, risk: "low" },
+        // Memory lane
+        { id: "mem-store", lane: "memory", name: "Memory Store", status: "ready", readiness: 95, risk: "low" },
+        { id: "mem-candidates", lane: "memory", name: "Candidates", status: "ready", readiness: 92, risk: "low" },
+        // Voice lane
+        { id: "voice-recog", lane: "voice", name: "Speech Recognition", status: "ready", readiness: 80, risk: "low" },
+        { id: "voice-synth", lane: "voice", name: "Speech Synthesis", status: "ready", readiness: 78, risk: "low" },
+        { id: "voice-enroll", lane: "voice", name: "Voice Enrollment", status: "configured", readiness: 55, risk: "medium" },
+        // Remote lane
+        { id: "remote-pair", lane: "remote", name: "Device Pairing", status: "ready", readiness: 70, risk: "medium" },
+        { id: "remote-stream", lane: "remote", name: "Event Stream", status: "offline", readiness: 40, risk: "medium" },
+      ]
+    };
+
+    const STATUS_COLORS = {
+      ready: 0x4ade80, enabled: 0x4ade80, configured: 0x60a5fa,
+      available: 0x60a5fa, guarded: 0xfbbf24, candidate: 0xf97316,
+      offline: 0xef4444, disabled: 0x6b7280, quarantined: 0x6b7280,
+    };
+    const LANE_COLORS = {
+      mcp: 0x3b82f6, tools: 0x10b981, chains: 0xf59e0b,
+      loadouts: 0x8b5cf6, skills: 0xec4899, memory: 0x06b6d4,
+      voice: 0xf43f5e, remote: 0x6366f1, autonomy: 0x84cc16,
+    };
+
+    function getStatusColor(s) { return STATUS_COLORS[s] || 0x6b7280; }
+    function getLaneColor(l) { return LANE_COLORS[l] || 0x6b7280; }
+
+    // Scene setup
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x010508);
+    scene.fog = new THREE.FogExp2(0x010508, 0.025);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 10, 18);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+    const pl1 = new THREE.PointLight(0x4ade80, 2, 30); pl1.position.set(5, 12, 5); scene.add(pl1);
+    const pl2 = new THREE.PointLight(0x60a5fa, 1.5, 30); pl2.position.set(-5, 10, -5); scene.add(pl2);
+    const pl3 = new THREE.PointLight(0xfbbf24, 1, 20); pl3.position.set(0, -4, 8); scene.add(pl3);
+
+    // Grid floor
+    const grid = new THREE.GridHelper(40, 40, 0x1a3a2e, 0x0a1a12);
+    grid.position.y = -5;
+    scene.add(grid);
+
+    // Central hub
+    const hubGeo = new THREE.IcosahedronGeometry(1.2, 2);
+    const hubMat = new THREE.MeshPhysicalMaterial({
+      color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 0.5,
+      metalness: 0.8, roughness: 0.2, transparent: true, opacity: 0.9
+    });
+    const hub = new THREE.Mesh(hubGeo, hubMat);
+    scene.add(hub);
+
+    // Wireframe overlay
+    const wireGeo = new THREE.WireframeGeometry(hubGeo);
+    const wireMat = new THREE.LineBasicMaterial({ color: 0x86efac, transparent: true, opacity: 0.3 });
+    hub.add(new THREE.LineSegments(wireGeo, wireMat));
+
+    // Particles
+    const pCount = 300;
+    const pGeo = new THREE.BufferGeometry();
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount * 3; i += 3) {
+      pPos[i] = (Math.random() - 0.5) * 50;
+      pPos[i+1] = (Math.random() - 0.5) * 40;
+      pPos[i+2] = (Math.random() - 0.5) * 50;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({ color: 0x4ade80, size: 0.06, transparent: true, opacity: 0.5 });
+    scene.add(new THREE.Points(pGeo, pMat));
+
+    // Build visualization
+    const nodes = [];
+    const laneGroups = {};
+    demoMatrix.rows.forEach(r => {
+      if (!laneGroups[r.lane]) laneGroups[r.lane] = [];
+      laneGroups[r.lane].push(r);
+    });
+
+    Object.keys(laneGroups).forEach((laneId, li) => {
+      const rows = laneGroups[laneId];
+      const color = getLaneColor(laneId);
+      const radius = 3 + li * 2.5;
+
+      // Ring
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(radius, 0.025, 8, 64),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      scene.add(ring);
+
+      // Nodes
+      const angleStep = (Math.PI * 2) / Math.max(rows.length, 1);
+      rows.forEach((row, ni) => {
+        const angle = ni * angleStep + li * 0.3;
+        const x = Math.cos(angle) * radius;
+        const z = Math.sin(angle) * radius;
+        const y = (Math.random() - 0.5) * 1.5;
+        const size = 0.25 + (row.readiness / 100) * 0.5;
+        const statusColor = getStatusColor(row.status);
+
+        // Hexagon shape
+        const shape = new THREE.Shape();
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3;
+          const hx = size * Math.cos(a);
+          const hy = size * Math.sin(a);
+          if (i === 0) shape.moveTo(hx, hy); else shape.lineTo(hx, hy);
+        }
+        shape.closePath();
+
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: size * 0.3, bevelEnabled: true,
+          bevelThickness: size * 0.05, bevelSize: size * 0.05, bevelSegments: 2
+        });
+        geo.center();
+
+        const mat = new THREE.MeshPhysicalMaterial({
+          color: statusColor, emissive: statusColor, emissiveIntensity: 0.3,
+          metalness: 0.6, roughness: 0.3, transparent: true, opacity: 0.85
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        mesh.lookAt(0, y, 0);
+        mesh.userData = { row, originalScale: size };
+        scene.add(mesh);
+        nodes.push(mesh);
+
+        // Hub connection
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(x, y, z), new THREE.Vector3(0, 0, 0)
+        ]);
+        scene.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.12 })));
+
+        // Lane connection
+        if (ni > 0) {
+          const pa = (ni - 1) * angleStep + li * 0.3;
+          const px = Math.cos(pa) * radius;
+          const pz = Math.sin(pa) * radius;
+          const lGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(px, y, pz), new THREE.Vector3(x, y, z)
+          ]);
+          scene.add(new THREE.Line(lGeo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.15 })));
+        }
+      });
+    });
+
+    // Score label
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 256; canvas.height = 128;
+    ctx.fillStyle = 'rgba(1,5,8,0.85)';
+    ctx.beginPath(); ctx.roundRect(0, 0, 256, 128, 12); ctx.fill();
+    ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(0, 0, 256, 128, 12); ctx.stroke();
+    ctx.fillStyle = '#4ade80'; ctx.font = 'bold 48px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText('78%', 128, 55);
+    ctx.fillStyle = '#6b7280'; ctx.font = '14px "Segoe UI", sans-serif';
+    ctx.fillText('SYSTEM SCORE', 128, 90);
+    const tex = new THREE.CanvasTexture(canvas);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+    sprite.position.set(0, 5.5, 0);
+    sprite.scale.set(6, 3, 1);
+    scene.add(sprite);
+
+    // Camera controls
+    let rotX = 0.3, rotY = 0;
+    let isDragging = false, mouseX = 0, mouseY = 0;
+
+    renderer.domElement.addEventListener('mousedown', e => { isDragging = true; mouseX = e.clientX; mouseY = e.clientY; });
+    renderer.domElement.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      rotY += (e.clientX - mouseX) * 0.005;
+      rotX += (e.clientY - mouseY) * 0.005;
+      rotX = Math.max(-Math.PI/3, Math.min(Math.PI/3, rotX));
+      mouseX = e.clientX; mouseY = e.clientY;
+    });
+    renderer.domElement.addEventListener('mouseup', () => isDragging = false);
+    renderer.domElement.addEventListener('wheel', e => {
+      const r = camera.position.length();
+      const nr = Math.max(8, Math.min(30, r + e.deltaY * 0.01));
+      camera.position.normalize().multiplyScalar(nr);
+    });
+
+    // Animation loop
+    function animate() {
+      requestAnimationFrame(animate);
+      hub.rotation.y += 0.005;
+      hub.rotation.x += 0.002;
+
+      nodes.forEach((n, i) => {
+        const t = Date.now() * 0.001;
+        n.position.y += Math.sin(t + i * 0.5) * 0.002;
+      });
+
+      if (!isDragging) rotY += 0.001;
+      const r = camera.position.length();
+      camera.position.x = Math.sin(rotY) * Math.cos(rotX) * r;
+      camera.position.y = Math.sin(rotX) * r + 2;
+      camera.position.z = Math.cos(rotY) * Math.cos(rotX) * r;
+      camera.lookAt(0, 0, 0);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
